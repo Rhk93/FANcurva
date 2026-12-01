@@ -1,0 +1,44 @@
+name: Compila PS5 Curva Ventola
+
+on:
+  push:
+    paths: ['*.zip']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installa strumenti
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bash clang-18 lld-18 xxd unzip wget make
+
+      - name: Scarica SDK PS5
+        run: |
+          wget -q https://github.com/ps5-payload-dev/sdk/releases/latest/download/ps5-payload-sdk.zip
+          sudo unzip -q -d /opt ps5-payload-sdk.zip
+
+      - name: Estrai lo zip
+        run: |
+          ZIP=$(ls *.zip | grep -v ps5-payload-sdk | head -n1)
+          echo "Uso $ZIP"
+          mkdir build && unzip -q "$ZIP" -d build
+
+      - name: Compila
+        run: |
+          D=$(dirname $(find build -name Makefile | head -n1))
+          make -C "$D" PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk
+          cp "$D"/ps5-ventola.elf .
+
+      - name: Crea Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: PS5 Curva Ventola v${{ github.run_number }}
+          files: ps5-ventola.elf
